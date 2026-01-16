@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Realistic 3D Car Game</title>
+<style>
+  body { margin:0; overflow:hidden; background:black; }
+  #hud {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    color: white;
+    font-family: Arial;
+    font-size: 18px;
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">Score: 0 | Speed: 1</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+/* ===== Scene ===== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+/* ===== Camera ===== */
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(0, -10, 6);
+camera.lookAt(0, 0, 0);
+
+/* ===== Renderer ===== */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+/* ===== Light ===== */
+const sun = new THREE.DirectionalLight(0xffffff, 1);
+sun.position.set(5, 5, 10);
+scene.add(sun);
+scene.add(new THREE.AmbientLight(0x404040));
+
+/* ===== Road ===== */
+const road = new THREE.Mesh(
+  new THREE.BoxGeometry(6, 50, 0.1),
+  new THREE.MeshStandardMaterial({color:0x333333})
+);
+road.position.y = 15;
+scene.add(road);
+
+/* ===== Car (more realistic shape) ===== */
+const car = new THREE.Group();
+
+// body
+const body = new THREE.Mesh(
+  new THREE.BoxGeometry(1.4, 2.5, 0.6),
+  new THREE.MeshStandardMaterial({color:0xff0000})
+);
+body.position.z = 0.6;
+car.add(body);
+
+// cabin
+const cabin = new THREE.Mesh(
+  new THREE.BoxGeometry(1.2, 1.2, 0.5),
+  new THREE.MeshStandardMaterial({color:0xaa0000})
+);
+cabin.position.set(0, -0.3, 1.0);
+car.add(cabin);
+
+// wheels
+const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.3, 16);
+const wheelMat = new THREE.MeshStandardMaterial({color:0x000000});
+[[-0.7,1], [0.7,1], [-0.7,-1], [0.7,-1]].forEach(p=>{
+  const w = new THREE.Mesh(wheelGeo, wheelMat);
+  w.rotation.x = Math.PI/2;
+  w.position.set(p[0], p[1], 0.3);
+  car.add(w);
+});
+
+scene.add(car);
+
+/* ===== Enemy ===== */
+const enemy = car.clone();
+enemy.position.y = 25;
+enemy.children[0].material = new THREE.MeshStandardMaterial({color:0x0000ff});
+scene.add(enemy);
+
+/* ===== City ===== */
+const buildings = [];
+for(let i=0;i<30;i++){
+  [-6,6].forEach(x=>{
+    const h = Math.random()*5+3;
+    const b = new THREE.Mesh(
+      new THREE.BoxGeometry(2,2,h),
+      new THREE.MeshStandardMaterial({color:0x888888})
+    );
+    b.position.set(x, i*8, h/2);
+    scene.add(b);
+    buildings.push(b);
+  });
+}
+
+/* ===== Game Logic ===== */
+let speed = 0.15;
+let score = 0;
+
+document.addEventListener("keydown", e=>{
+  if(e.key==="ArrowLeft") car.position.x = Math.max(car.position.x-0.5, -2);
+  if(e.key==="ArrowRight") car.position.x = Math.min(car.position.x+0.5, 2);
+});
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  road.position.y -= speed;
+  if(road.position.y < -10) road.position.y = 15;
+
+  enemy.position.y -= speed*2;
+  if(enemy.position.y < -5){
+    enemy.position.y = 25;
+    enemy.position.x = Math.random()*4-2;
+    score++;
+    speed += 0.01;
+    document.getElementById("hud").innerText =
+      `Score: ${score} | Speed: ${speed.toFixed(2)}`;
+  }
+
+  buildings.forEach(b=>{
+    b.position.y -= speed;
+    if(b.position.y < -10) b.position.y = 200;
+  });
+
+  // collision
+  if(
+    Math.abs(car.position.x - enemy.position.x) < 1 &&
+    Math.abs(car.position.y - enemy.position.y) < 1
+  ){
+    alert("Game Over\nScore: "+score);
+    location.reload();
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
